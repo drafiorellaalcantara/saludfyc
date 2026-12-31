@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Acceso Intranet — Somos Salud FyC</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+  <main class="login-wrapper" aria-label="Acceso a la Intranet">
+    <div class="login-card">
+      <div class="login-brand">
+        <img src="./Logo%20Somos%20Salud%20FyC.jpeg" alt="Logo Somos Salud FyC">
+        <h1>Intranet Somos Salud FyC</h1>
+        <p>Sistema de Gestión de Pacientes y Pruebas Rápidas de Dengue NS1</p>
+      </div>
+
+      <div id="loginError" class="alert alert-error" role="alert" hidden></div>
+
+      <form id="loginForm" novalidate>
+        <div class="form-field" style="margin-bottom:0.95rem;">
+          <label for="loginUser">Usuario <span class="req">*</span></label>
+          <input id="loginUser" name="usuario" class="form-control" type="text" autocomplete="username" placeholder="Ej. cpalomino o admin" required>
+        </div>
+
+        <div class="form-field" style="margin-bottom:1.15rem;">
+          <label for="loginPass">Contraseña <span class="req">*</span></label>
+          <input id="loginPass" name="contrasena" class="form-control" type="password" autocomplete="current-password" placeholder="Ingresa tu contraseña" required>
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="width:100%;">Ingresar a la Intranet</button>
+      </form>
+
+      <div class="login-hint">
+        <div style="margin-bottom:0.45rem;"><strong>Credenciales leídas desde <code>data/usuarios.csv</code>:</strong></div>
+        <div>• <code>admin</code> / <code>saludfyc2026</code> (Administrador)</div>
+        <div>• <code>cpalomino</code> / <code>enfermeria2026</code> (Enfermera)</div>
+        <div>• <code>dfiorella</code> / <code>medica2026</code> (Médico)</div>
+        <div style="margin-top:0.65rem; display:flex; align-items:center; justify-content:space-between; gap:0.5rem; flex-wrap:wrap;">
+          <span id="loginSourceInfo" style="font-size:0.76rem; color:var(--slate-500);">Cargando datos...</span>
+          <a href="./index.html" style="color:var(--blue-600); font-weight:700; text-decoration:underline;">← Volver al Portal</a>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="./js/storage.js" defer></script>
+  <script src="./js/login.js" defer></script>
+</body>
+</html>

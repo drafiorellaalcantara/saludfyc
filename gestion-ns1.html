@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gestión de Pacientes y Pruebas Rápidas de Dengue NS1 — Somos Salud FyC</title>
+  <script>
+    // Verificación inmediata de sesión antes de renderizar la página
+    (function () {
+      var hasSession = false;
+      try {
+        hasSession = Boolean(sessionStorage.getItem('saludfyc_session_user_v1'));
+      } catch (e) {}
+      if (!hasSession && window.location.protocol === 'file:' && typeof window.name === 'string' && window.name.indexOf('SALUDFYC_SESSION::') === 0) {
+        hasSession = true;
+      }
+      if (!hasSession) {
+        window.location.replace('./intranet.html');
+      }
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+  <div id="appShell" class="app-shell">
+    <header class="app-topbar">
+      <div class="app-topbar-inner">
+        <div class="app-topbar-brand">
+          <img src="./Logo%20Somos%20Salud%20FyC.jpeg" alt="Somos Salud FyC">
+          <div>
+            <strong>Somos Salud FyC — Intranet</strong>
+            <small>Gestión de Pacientes y Pruebas Rápidas de Dengue NS1</small>
+          </div>
+        </div>
+
+        <div class="app-topbar-user">
+          <span id="storageModePill" class="storage-pill">CSV + Local</span>
+          <span id="currentUserChip" class="user-chip">Usuario</span>
+          <a href="./index.html" class="btn btn-sm btn-outline" style="background:rgba(255,255,255,0.12); color:#fff; border-color:rgba(255,255,255,0.28);">Portal</a>
+          <button type="button" id="logoutBtn" class="btn btn-sm btn-rose">Cerrar sesión</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="app-layout">
+      <!-- Menú Lateral -->
+      <aside class="app-sidebar" aria-label="Menú de la Intranet">
+        <div class="sidebar-label">Módulos</div>
+        <nav class="nav-menu" id="intranetNav">
+          <button type="button" class="nav-item active" data-tab="resumen">
+            <span>📊 Resumen de Fichas</span>
+            <span class="nav-count" id="countResumen">0</span>
+          </button>
+          <button type="button" class="nav-item" data-tab="pacientes">
+            <span>👤 Registro de Pacientes</span>
+            <span class="nav-count" id="countPacientes">0</span>
+          </button>
+          <button type="button" class="nav-item" data-tab="pruebas">
+            <span>🧪 Prueba Rápida NS1</span>
+            <span class="nav-count" id="countPruebas">0</span>
+          </button>
+          <button type="button" class="nav-item" data-tab="resultados">
+            <span>📋 Registro de Resultados</span>
+            <span class="nav-count" id="countResultados">0</span>
+          </button>
+          <button type="button" class="nav-item" data-tab="busqueda">
+            <span>🔍 Búsqueda y Constancia PDF</span>
+          </button>
+          <div id="adminNavGroup" hidden>
+            <div class="sidebar-label" style="margin-top:0.5rem;">Archivos y Respaldo</div>
+            <button type="button" class="nav-item" data-tab="datos">
+              <span>📁 Archivos Excel / CSV</span>
+            </button>
+          </div>
+        </nav>
+      </aside>
+
+      <!-- Contenido Principal -->
+      <main class="app-main">
+        <!-- ================================================================
+             3.e RESUMEN DE FICHAS REGISTRADAS
+             ================================================================ -->
+        <section id="tab-resumen" class="tab-panel active" aria-labelledby="resumenHeading">
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <span>Pacientes</span>
+              <strong id="kpiPacientes">0</strong>
+              <small>Registrados en sistema</small>
+            </div>
+            <div class="kpi-card kpi-blue">
+              <span>Pruebas NS1</span>
+              <strong id="kpiPruebas">0</strong>
+              <small>Fichas registradas</small>
+            </div>
+            <div class="kpi-card kpi-rose">
+              <span>Positivos</span>
+              <strong id="kpiPositivos">0</strong>
+              <small id="kpiPositivosPct">0% de leídas</small>
+            </div>
+            <div class="kpi-card kpi-green">
+              <span>Negativos</span>
+              <strong id="kpiNegativos">0</strong>
+              <small id="kpiNegativosPct">0% de leídas</small>
+            </div>
+            <div class="kpi-card kpi-amber">
+              <span>Pendientes</span>
+              <strong id="kpiPendientes">0</strong>
+              <small>Sin lectura registrada</small>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <h2 id="resumenHeading">Resumen de Fichas Registradas</h2>
+                <p>Vista consolidada de pacientes, pruebas rápidas de Dengue NS1 y resultados con acceso directo a la constancia PDF.</p>
+              </div>
+              <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                <button type="button" class="btn btn-primary btn-sm" data-goto="pacientes">+ Nuevo Paciente</button>
+                <button type="button" class="btn btn-rose btn-sm" data-goto="pruebas">+ Nueva Prueba NS1</button>
+                <button type="button" class="btn btn-green btn-sm" id="btnExportExcelResumen">Exportar Excel (.xlsx)</button>
+              </div>
+            </div>
+
+            <div id="resumenMuestrasBar" style="display:flex; flex-wrap:wrap; gap:0.65rem; margin-bottom:1rem;"></div>
+
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>N° Ficha</th>
+                    <th>Paciente / Doc.</th>
+                    <th>Lote / Muestra</th>
+                    <th>Toma</th>
+                    <th>Lectura / Resultado</th>
+                    <th>Auditoría</th>
+                    <th>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="resumenTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             3.a REGISTRO DE PACIENTES
+             ================================================================ -->
+        <section id="tab-pacientes" class="tab-panel" aria-labelledby="pacientesHeading">
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <h2 id="pacientesHeading">Registro de Pacientes</h2>
+                <p>Registra o actualiza datos del paciente. Se guarda automáticamente el usuario y fecha de registro/modificación.</p>
+              </div>
+              <span id="pacienteFormModeBadge" class="badge badge-info">Nuevo registro</span>
+            </div>
+
+            <form id="pacienteForm" novalidate>
+              <input type="hidden" id="pacId">
+              <div class="form-grid">
+                <div class="form-field span-2">
+                  <label for="pacNombre">Apellidos y Nombres <span class="req">*</span></label>
+                  <input id="pacNombre" class="form-control" type="text" placeholder="Ej. PÉREZ GÓMEZ, JUAN CARLOS" required>
+                </div>
+
+                <div class="form-field">
+                  <label for="pacTipoDoc">Tipo de Documento <span class="req">*</span></label>
+                  <select id="pacTipoDoc" class="form-control" required>
+                    <option value="DNI">DNI</option>
+                    <option value="CE">Carné de Extranjería</option>
+                  </select>
+                </div>
+
+                <div class="form-field">
+                  <label for="pacDocumento">DNI o Carné de Extranjería <span class="req">*</span></label>
+                  <input id="pacDocumento" class="form-control" type="text" placeholder="Ej. 45821934 o 002348912" required>
+                </div>
+
+                <div class="form-field">
+                  <label for="pacEdad">Edad (años) <span class="req">*</span></label>
+                  <input id="pacEdad" class="form-control" type="number" min="0" max="120" placeholder="Ej. 34" required>
+                </div>
+
+                <div class="form-field">
+                  <label for="pacSexo">Sexo <span class="req">*</span></label>
+                  <select id="pacSexo" class="form-control" required>
+                    <option value="">Seleccionar...</option>
+                    <option value="Masculino">Masculino</option>
+                    <option value="Femenino">Femenino</option>
+                  </select>
+                </div>
+
+                <div class="form-field">
+                  <label for="pacTelefono">Teléfono <span class="req">*</span></label>
+                  <input id="pacTelefono" class="form-control" type="tel" placeholder="Ej. 987654321" required>
+                </div>
+
+                <div class="form-field">
+                  <label for="pacCorreo">Correo electrónico</label>
+                  <input id="pacCorreo" class="form-control" type="email" placeholder="Ej. paciente@correo.com">
+                </div>
+              </div>
+
+              <div id="pacAuditBanner" class="audit-banner" hidden></div>
+
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary" id="btnGuardarPaciente">Guardar Paciente</button>
+                <button type="button" class="btn btn-outline" id="btnCancelarPaciente">Limpiar / Nuevo</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Pacientes Registrados</h2>
+                <p>Haz clic en «Editar» para modificar datos (se registrará fecha y usuario de modificación) o inicia su prueba NS1.</p>
+              </div>
+              <button type="button" class="btn btn-outline btn-sm" id="btnExportPacientesCSV">Descargar pacientes.csv</button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Código</th>
+                    <th>Apellidos y Nombres</th>
+                    <th>DNI / CE</th>
+                    <th>Edad / Sexo</th>
+                    <th>Teléfono / Correo</th>
+                    <th>Registro / Modificación</th>
+                    <th>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="pacientesTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             3.b REGISTRO DE LA PRUEBA RÁPIDA DENGUE NS1
+             ================================================================ -->
+        <section id="tab-pruebas" class="tab-panel" aria-labelledby="pruebasHeading">
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <h2 id="pruebasHeading">Registro de Prueba Rápida Dengue NS1</h2>
+                <p>Prueba: <strong>Antígeno Dengue NS1</strong> · Método: <strong>Inmunocromatografía rápida</strong>.</p>
+              </div>
+              <span id="pruebaFormModeBadge" class="badge badge-info">Nueva prueba</span>
+            </div>
+
+            <form id="pruebaForm" novalidate>
+              <input type="hidden" id="pruId">
+              <div class="form-grid">
+                <div class="form-field span-2">
+                  <label for="pruPaciente">Paciente registrado <span class="req">*</span></label>
+                  <select id="pruPaciente" class="form-control" required></select>
+                </div>
+
+                <div class="form-field">
+                  <label for="pruLote">Número de lote <span class="req">*</span></label>
+                  <input id="pruLote" class="form-control" type="text" placeholder="Ej. LOT-NS1-2608A" required>
+                </div>
+
+                <div class="form-field">
+                  <label for="pruMuestra">Tipo de muestra <span class="req">*</span></label>
+                  <select id="pruMuestra" class="form-control" required>
+                    <option value="">Seleccionar muestra...</option>
+                    <option value="Sangre">Sangre</option>
+                    <option value="Suero">Suero</option>
+                    <option value="Plasma">Plasma</option>
+                  </select>
+                </div>
+
+                <div class="form-field">
+                  <label for="pruFechaToma">Fecha de toma <span class="req">*</span></label>
+                  <input id="pruFechaToma" class="form-control" type="date" required>
+                </div>
+
+                <div class="form-field">
+                  <label for="pruHoraToma">Hora de toma <span class="req">*</span></label>
+                  <input id="pruHoraToma" class="form-control" type="time" required>
+                </div>
+              </div>
+
+              <div id="pruAuditBanner" class="audit-banner" hidden></div>
+
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary" id="btnGuardarPrueba">Guardar Prueba NS1</button>
+                <button type="button" class="btn btn-outline" id="btnCancelarPrueba">Limpiar / Nueva</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Pruebas Rápidas NS1 Registradas</h2>
+                <p>Listado completo de tomas de muestra registradas con trazabilidad de auditoría.</p>
+              </div>
+              <button type="button" class="btn btn-outline btn-sm" id="btnExportPruebasCSV">Descargar pruebas_ns1.csv</button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>N° Prueba</th>
+                    <th>Paciente / Doc.</th>
+                    <th>N° Lote</th>
+                    <th>Muestra</th>
+                    <th>Fecha y Hora Toma</th>
+                    <th>Estado</th>
+                    <th>Registro / Modificación</th>
+                    <th>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="pruebasTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             3.c REGISTRO DE RESULTADOS DE LA PRUEBA RÁPIDA
+             ================================================================ -->
+        <section id="tab-resultados" class="tab-panel" aria-labelledby="resultadosHeading">
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <h2 id="resultadosHeading">Registro de Resultados de Prueba Rápida</h2>
+                <p>Registra o actualiza la lectura de la prueba rápida NS1 y emite inmediatamente la Constancia PDF.</p>
+              </div>
+              <span id="resultadoFormModeBadge" class="badge badge-info">Nuevo resultado</span>
+            </div>
+
+            <form id="resultadoForm" novalidate>
+              <input type="hidden" id="resId">
+              <div class="form-grid">
+                <div class="form-field span-2">
+                  <label for="resPrueba">Prueba NS1 asociada <span class="req">*</span></label>
+                  <select id="resPrueba" class="form-control" required></select>
+                </div>
+
+                <div id="resPruebaContext" class="alert alert-info span-2" style="margin-bottom:0;" hidden></div>
+
+                <div class="form-field">
+                  <label for="resFechaLectura">Fecha de lectura <span class="req">*</span></label>
+                  <input id="resFechaLectura" class="form-control" type="date" required>
+                </div>
+
+                <div class="form-field">
+                  <label for="resHoraLectura">Hora de lectura <span class="req">*</span></label>
+                  <input id="resHoraLectura" class="form-control" type="time" required>
+                </div>
+
+                <div class="form-field span-2">
+                  <label for="resResultado">Resultado <span class="req">*</span></label>
+                  <select id="resResultado" class="form-control" required>
+                    <option value="">Seleccionar resultado...</option>
+                    <option value="Positivo">Positivo</option>
+                    <option value="Negativo">Negativo</option>
+                  </select>
+                </div>
+
+                <div class="form-field span-2">
+                  <label for="resObservaciones">Descripción de observaciones</label>
+                  <textarea id="resObservaciones" class="form-control" placeholder="Ej. Control interno válido a los 15 minutos. Observaciones clínicas o recomendaciones..."></textarea>
+                </div>
+              </div>
+
+              <div id="resAuditBanner" class="audit-banner" hidden></div>
+
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary" id="btnGuardarResultado">Guardar Resultado</button>
+                <button type="button" class="btn btn-rose" id="btnGuardarYVerPDF">Guardar y Ver Constancia PDF</button>
+                <button type="button" class="btn btn-outline" id="btnCancelarResultado">Limpiar</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Resultados Registrados</h2>
+                <p>Haz clic en «Constancia PDF» para previsualizar, imprimir o descargar el documento oficial.</p>
+              </div>
+              <button type="button" class="btn btn-outline btn-sm" id="btnExportResultadosCSV">Descargar resultados_ns1.csv</button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>N° Resultado / Prueba</th>
+                    <th>Paciente / Doc.</th>
+                    <th>Fecha y Hora Lectura</th>
+                    <th>Resultado</th>
+                    <th>Observaciones</th>
+                    <th>Registro / Modificación</th>
+                    <th>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="resultadosTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             3.f BÚSQUEDA DE FICHAS REGISTRADAS & CONSTANCIA PDF
+             ================================================================ -->
+        <section id="tab-busqueda" class="tab-panel" aria-labelledby="busquedaHeading">
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <h2 id="busquedaHeading">Búsqueda de Fichas Registradas</h2>
+                <p>Filtra las fichas por DNI / Carné de Extranjería, fecha (exacta o rango), nombre del paciente o resultado.</p>
+              </div>
+              <button type="button" class="btn btn-green btn-sm" id="btnExportBusquedaExcel">Exportar filtrados (.xlsx)</button>
+            </div>
+
+            <form id="busquedaForm" class="form-grid-3" novalidate>
+              <div class="form-field">
+                <label for="busqDoc">DNI o Carné de Extranjería</label>
+                <input id="busqDoc" class="form-control" type="text" placeholder="Ej. 45821934">
+              </div>
+
+              <div class="form-field">
+                <label for="busqFechaDesde">Fecha (desde / exacta)</label>
+                <input id="busqFechaDesde" class="form-control" type="date">
+              </div>
+
+              <div class="form-field">
+                <label for="busqFechaHasta">Fecha hasta (opcional)</label>
+                <input id="busqFechaHasta" class="form-control" type="date">
+              </div>
+
+              <div class="form-field">
+                <label for="busqNombre">Apellidos o Nombres (opcional)</label>
+                <input id="busqNombre" class="form-control" type="text" placeholder="Buscar por nombre...">
+              </div>
+
+              <div class="form-field">
+                <label for="busqResultado">Resultado</label>
+                <select id="busqResultado" class="form-control">
+                  <option value="">Todos</option>
+                  <option value="Positivo">Positivo</option>
+                  <option value="Negativo">Negativo</option>
+                  <option value="Pendiente">Pendiente</option>
+                </select>
+              </div>
+
+              <div class="form-field" style="justify-content:flex-end;">
+                <div style="display:flex; gap:0.5rem;">
+                  <button type="submit" class="btn btn-primary" style="flex:1;">Buscar</button>
+                  <button type="button" class="btn btn-outline" id="btnLimpiarBusqueda">Limpiar</button>
+                </div>
+              </div>
+            </form>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Resultados de la Búsqueda</h2>
+                <p id="busquedaCountText">Mostrando todas las fichas registradas.</p>
+              </div>
+            </div>
+
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>N° Ficha</th>
+                    <th>Paciente</th>
+                    <th>DNI / CE</th>
+                    <th>Fecha Toma / Reg.</th>
+                    <th>Lote / Muestra</th>
+                    <th>Resultado</th>
+                    <th>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="busquedaTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================
+             GESTIÓN DE ARCHIVOS EXCEL / CSV / CARPETA LOCAL / GITHUB
+             ================================================================ -->
+        <section id="tab-datos" class="tab-panel" aria-labelledby="datosHeading" hidden>
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <h2 id="datosHeading">Gestión de Archivos Excel (.xlsx) y Texto Plano (.csv)</h2>
+                <p>Exporta, importa o vincula directamente tu carpeta local <code>data/</code> para guardar los archivos planos en tiempo real.</p>
+              </div>
+            </div>
+
+            <div class="alert alert-info">
+              <strong>¿Cómo funciona en GitHub Pages?</strong> GitHub Pages sirve archivos estáticos (HTML, JS, imágenes y archivos <code>data/*.csv</code> de lectura). Por seguridad web, una página estática no puede sobrescribir archivos directamente en el servidor sin autenticación. Por ello, esta Intranet guarda inmediatamente en tu navegador y te permite: <strong>(1)</strong> Exportar/Importar archivos <code>.xlsx</code> o <code>.csv</code>, <strong>(2)</strong> Vincular tu carpeta local <code>data/</code> en Chrome/Edge para escritura directa en disco, o <strong>(3)</strong> Sincronizar opcionalmente con tu repositorio de GitHub usando un Token personal.
+            </div>
+
+            <div class="split-2">
+              <div class="info-panel" style="padding:1.35rem;">
+                <h3>1. Exportar Archivos</h3>
+                <p style="font-size:0.88rem; color:var(--slate-600);">Descarga un libro Excel completo con todas las hojas o cada archivo de texto plano (<code>.csv</code> UTF-8 compatible con Excel).</p>
+                <div style="display:flex; flex-wrap:wrap; gap:0.55rem; margin-top:1rem;">
+                  <button type="button" class="btn btn-green" id="btnExportAllExcel">📊 Exportar Libro Excel (.xlsx)</button>
+                  <button type="button" class="btn btn-outline btn-sm" id="btnDlPacientes">pacientes.csv</button>
+                  <button type="button" class="btn btn-outline btn-sm" id="btnDlPruebas">pruebas_ns1.csv</button>
+                  <button type="button" class="btn btn-outline btn-sm" id="btnDlResultados">resultados_ns1.csv</button>
+                  <button type="button" class="btn btn-outline btn-sm" id="btnDlUsuarios">usuarios.csv</button>
+                </div>
+              </div>
+
+              <div class="info-panel" style="padding:1.35rem;">
+                <h3>2. Importar Excel (.xlsx) o CSV / TXT</h3>
+                <p style="font-size:0.88rem; color:var(--slate-600);">Carga registros desde un respaldo Excel o desde archivos planos individuales.</p>
+                <div class="form-field" style="margin-bottom:0.75rem;">
+                  <label for="importTableTarget">Destino de importación</label>
+                  <select id="importTableTarget" class="form-control">
+                    <option value="auto">Detectar automáticamente (Excel completo o nombre de archivo)</option>
+                    <option value="pacientes">Pacientes (pacientes.csv)</option>
+                    <option value="pruebas">Pruebas NS1 (pruebas_ns1.csv)</option>
+                    <option value="resultados">Resultados NS1 (resultados_ns1.csv)</option>
+                    <option value="usuarios">Usuarios Intranet (usuarios.csv)</option>
+                  </select>
+                </div>
+                <div style="display:flex; gap:0.55rem; flex-wrap:wrap; align-items:center;">
+                  <input type="file" id="importFileInput" accept=".xlsx,.xls,.csv,.txt" class="form-control" style="flex:1;">
+                  <button type="button" class="btn btn-primary" id="btnImportFile">Importar</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="split-2">
+              <div>
+                <h3 style="margin-top:0; color:var(--navy-900);">3. Escritura Directa en Carpeta Local (PC)</h3>
+                <p style="font-size:0.88rem; color:var(--slate-600);">
+                  En Google Chrome o Microsoft Edge de escritorio, vincula la carpeta <code>data/</code> de tu computadora para que cada cambio se guarde automáticamente en los archivos reales <code>pacientes.csv</code>, <code>pruebas_ns1.csv</code> y <code>resultados_ns1.csv</code>.
+                </p>
+                <div style="display:flex; gap:0.65rem; flex-wrap:wrap;">
+                  <button type="button" class="btn btn-primary" id="btnConnectFolder">📂 Vincular carpeta data/</button>
+                  <button type="button" class="btn btn-outline" id="btnReloadServerCSV">↻ Recargar desde data/*.csv</button>
+                </div>
+              </div>
+
+              <div>
+                <h3 style="margin-top:0; color:var(--navy-900);">4. Sincronización Opcional con GitHub</h3>
+                <p style="font-size:0.85rem; color:var(--slate-600);">
+                  Permite actualizar los archivos <code>data/*.csv</code> en el repositorio desde GitHub Pages. <strong>Advertencia de privacidad:</strong> Si el repositorio es público, no subas datos reales de pacientes; usa un repositorio privado o guarda localmente.
+                </p>
+                <form id="githubSyncForm" class="form-grid" style="gap:0.65rem;">
+                  <div class="form-field">
+                    <label for="ghOwner">Usuario / Org GitHub</label>
+                    <input id="ghOwner" class="form-control" type="text" placeholder="drafiorellaalcantara">
+                  </div>
+                  <div class="form-field">
+                    <label for="ghRepo">Repositorio</label>
+                    <input id="ghRepo" class="form-control" type="text" placeholder="saludfyc">
+                  </div>
+                  <div class="form-field">
+                    <label for="ghBranch">Rama</label>
+                    <input id="ghBranch" class="form-control" type="text" placeholder="main">
+                  </div>
+                  <div class="form-field">
+                    <label for="ghToken">Personal Access Token (solo en este navegador)</label>
+                    <input id="ghToken" class="form-control" type="password" placeholder="ghp_...">
+                  </div>
+                  <div class="span-2" style="display:flex; gap:0.55rem; flex-wrap:wrap; margin-top:0.25rem;">
+                    <button type="button" class="btn btn-outline btn-sm" id="btnSaveGhConfig">Guardar configuración</button>
+                    <button type="submit" class="btn btn-rose btn-sm" id="btnPushGh">☁ Subir data/*.csv a GitHub</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       3.d MODAL DE PREVISUALIZACIÓN E IMPRESIÓN DE CONSTANCIA PDF
+       ====================================================================== -->
+  <dialog id="pdfDialog" class="pdf-dialog" aria-labelledby="pdfDialogTitle">
+    <div class="pdf-dialog-bar">
+      <h3 id="pdfDialogTitle">Constancia de Resultado — Prueba Rápida de Dengue NS1</h3>
+      <div class="pdf-dialog-actions">
+        <button type="button" class="btn btn-rose btn-sm" id="btnDownloadPDF">⬇ Descargar PDF</button>
+        <button type="button" class="btn btn-green btn-sm" id="btnPrintPDF">🖨 Imprimir / Guardar PDF</button>
+        <button type="button" class="btn btn-outline btn-sm" id="btnClosePdfDialog">Cerrar</button>
+      </div>
+    </div>
+    <div class="pdf-preview-scroll">
+      <div id="pdfPreviewHost"></div>
+    </div>
+  </dialog>
+
+  <!-- Contenedor exclusivo para @media print -->
+  <div id="print-root" aria-hidden="true"></div>
+
+  <!-- Notificaciones Toast -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <!-- Librerías opcionales desde CDN (con fallback nativo completo si no hay internet) -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
+
+  <!-- Scripts de la aplicación -->
+  <script src="./js/storage.js" defer></script>
+  <script src="./js/pdf-constancia.js" defer></script>
+  <script src="./js/intranet.js" defer></script>
+</body>
+</html>
