@@ -313,6 +313,18 @@ recepcion,salud2026,Personal de Recepción,Operador,SI`,
 
   async function init() {
     const cached = loadLocalStorage();
+
+    // 0. Si la sincronización en línea con GitHub está activa, leer directamente desde GitHub API (tiempo real)
+    const ghCfg = getGitHubConfig();
+    if (isGitHubAutoSyncEnabled(ghCfg)) {
+      try {
+        await pullFromGitHub(ghCfg);
+        return state;
+      } catch (err) {
+        console.warn('No se pudo leer en línea desde GitHub, usando respaldo local/servidor:', err);
+      }
+    }
+
     let serverBundle = null;
 
     // 1. Intentar leer todos los data/*.csv desde el servidor (HTTP local o GitHub Pages)
@@ -430,18 +442,37 @@ recepcion,salud2026,Personal de Recepción,Operador,SI`,
     }
   }
 
-  async function saveAll() {
+  async function saveAll(options = {}) {
+    const keys = Array.isArray(options.keys) && options.keys.length > 0
+      ? options.keys
+      : ['pacientes', 'pruebas', 'resultados'];
+    const author = options.author || 'Intranet';
+
     persistLocalStorage();
+    const result = { folderSynced: false, githubSynced: false, error: null, githubError: null };
+
     if (state.dirHandle) {
       try {
         await writeToLinkedFolder();
+        result.folderSynced = true;
       } catch (err) {
         console.warn('Error escribiendo en carpeta local vinculada:', err);
-        return { folderSynced: false, error: err.message };
+        result.error = err.message;
       }
-      return { folderSynced: true };
     }
-    return { folderSynced: false };
+
+    const ghCfg = getGitHubConfig();
+    if (!options.skipGitHub && isGitHubAutoSyncEnabled(ghCfg)) {
+      try {
+        await pushToGitHub(ghCfg, author, keys);
+        result.githubSynced = true;
+      } catch (err) {
+        console.warn('Error sincronizando automáticamente con GitHub:', err);
+        result.githubError = err.message;
+      }
+    }
+
+    return result;
   }
 
   /* -------------------- File System Access API (Carpeta Local) -------------------- */
@@ -621,6 +652,7 @@ recepcion,salud2026,Personal de Recepción,Operador,SI`,
       const buffer = await file.arrayBuffer();
       const wb = window.XLSX.read(buffer, { type: 'array' });
       const importedTables = [];
+      const importedKeys = [];
 
       const sheetMap = {
         Pacientes: 'pacientes',
@@ -642,13 +674,14 @@ recepcion,salud2026,Personal de Recepción,Operador,SI`,
         });
         state[mappedKey] = normalized;
         importedTables.push(`${sheetName} (${normalized.length})`);
+        if (!importedKeys.includes(mappedKey)) importedKeys.push(mappedKey);
       }
 
       if (importedTables.length === 0) {
         throw new Error('No se encontraron hojas reconocidas (Pacientes, Pruebas_NS1, Resultados_NS1 o Usuarios).');
       }
 
-      await saveAll();
+      await saveAll({ keys: importedKeys, author: 'Importación Excel' });
       return importedTables;
     }
 
@@ -669,23 +702,42 @@ recepcion,salud2026,Personal de Recepción,Operador,SI`,
       throw new Error('El archivo no contiene registros válidos o sus cabeceras no coinciden.');
     }
     state[resolvedKey] = rows;
-    await saveAll();
+    await saveAll({ keys: [resolvedKey], author: 'Importación CSV' });
     return [`${FILE_NAMES[resolvedKey]} (${rows.length} registros)`];
   }
 
-  /* -------------------- Sincronización opcional con GitHub Contents API -------------------- */
+  /* -------------------- Sincronización en línea con GitHub Contents API -------------------- */
+
+  let ghSyncChain = Promise.resolve();
 
   function getGitHubConfig() {
+    const defaults = {
+      owner: 'drafiorellaalcantara',
+      repo: 'saludfyc',
+      branch: 'main',
+      token: '',
+      autoSync: true,
+    };
     try {
       const raw = localStorage.getItem(LS_GH_KEY);
-      return raw ? JSON.parse(raw) : { owner: 'drafiorellaalcantara', repo: 'saludfyc', branch: 'main', token: '' };
+      return raw ? { ...defaults, ...JSON.parse(raw) } : defaults;
     } catch {
-      return { owner: 'drafiorellaalcantara', repo: 'saludfyc', branch: 'main', token: '' };
+      return defaults;
     }
   }
 
   function saveGitHubConfig(cfg) {
-    localStorage.setItem(LS_GH_KEY, JSON.stringify(cfg));
+    localStorage.setItem(LS_GH_KEY, JSON.stringify({
+      owner: cfg.owner || '',
+      repo: cfg.repo || '',
+      branch: cfg.branch || 'main',
+      token: cfg.token || '',
+      autoSync: cfg.autoSync !== false,
+    }));
+  }
+
+  function isGitHubAutoSyncEnabled(cfg) {
+    return Boolean(cfg && cfg.owner && cfg.repo && cfg.branch && cfg.token && cfg.autoSync !== false);
   }
 
   function utf8ToBase64(str) {
@@ -697,53 +749,138 @@ recepcion,salud2026,Personal de Recepción,Operador,SI`,
     return btoa(binary);
   }
 
-  async function pushToGitHub(cfg, commitAuthor = 'Intranet') {
+  function base64ToUtf8(b64) {
+    const clean = String(b64 || '').replace(/\s+/g, '');
+    const binary = atob(clean);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return new TextDecoder('utf-8').decode(bytes);
+  }
+
+  async function fetchGitHubFile(cfg, key) {
     const { owner, repo, branch, token } = cfg;
-    if (!owner || !repo || !branch || !token) {
+    const path = `data/${FILE_NAMES[key]}`;
+    const apiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${path}?ref=${encodeURIComponent(branch)}&t=${Date.now()}`;
+    const res = await fetch(apiUrl, {
+      cache: 'no-store',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/vnd.github+json',
+      },
+    });
+    if (res.status === 404) {
+      return { exists: false, sha: undefined, text: '' };
+    }
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(`GitHub (${path}): ${errData.message || res.status}`);
+    }
+    const meta = await res.json();
+    return {
+      exists: true,
+      sha: meta.sha,
+      text: base64ToUtf8(meta.content || ''),
+    };
+  }
+
+  async function pullFromGitHub(cfg = null) {
+    const activeCfg = cfg || getGitHubConfig();
+    if (!activeCfg.owner || !activeCfg.repo || !activeCfg.branch || !activeCfg.token) {
       throw new Error('Completa propietario, repositorio, rama y Token de GitHub.');
     }
 
-    const headers = {
-      Authorization: `Bearer ${token}`,
-      Accept: 'application/vnd.github+json',
-      'Content-Type': 'application/json',
+    const [uFile, pFile, prFile, rFile] = await Promise.all([
+      fetchGitHubFile(activeCfg, 'usuarios'),
+      fetchGitHubFile(activeCfg, 'pacientes'),
+      fetchGitHubFile(activeCfg, 'pruebas'),
+      fetchGitHubFile(activeCfg, 'resultados'),
+    ]);
+
+    const usuarios = uFile.exists ? parseCSV(uFile.text, SCHEMAS.usuarios) : [];
+    if (usuarios.length > 0) state.usuarios = usuarios;
+    state.pacientes = pFile.exists ? parseCSV(pFile.text, SCHEMAS.pacientes) : [];
+    state.pruebas = prFile.exists ? parseCSV(prFile.text, SCHEMAS.pruebas) : [];
+    state.resultados = rFile.exists ? parseCSV(rFile.text, SCHEMAS.resultados) : [];
+    state.lastServerHash = simpleHash(`${pFile.text}\n---\n${prFile.text}\n---\n${rFile.text}`);
+    state.sourceMode = `En línea: GitHub (${activeCfg.owner}/${activeCfg.repo})`;
+    persistLocalStorage();
+    return state;
+  }
+
+  function pushToGitHub(cfg, commitAuthor = 'Intranet', keys = ['pacientes', 'pruebas', 'resultados']) {
+    const run = async () => {
+      const { owner, repo, branch, token } = cfg;
+      if (!owner || !repo || !branch || !token) {
+        throw new Error('Completa propietario, repositorio, rama y Token de GitHub.');
+      }
+
+      const headers = {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/vnd.github+json',
+        'Content-Type': 'application/json',
+      };
+
+      const pkByKey = {
+        usuarios: 'usuario',
+        pacientes: 'id_paciente',
+        pruebas: 'id_prueba',
+        resultados: 'id_resultado',
+      };
+
+      const targetKeys = Array.isArray(keys) && keys.length > 0 ? keys : ['pacientes', 'pruebas', 'resultados'];
+      const syncedFiles = [];
+
+      for (const key of targetKeys) {
+        const path = `data/${FILE_NAMES[key]}`;
+        const apiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${path}`;
+
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const remote = await fetchGitHubFile(cfg, key);
+          if (attempt === 1 && remote.exists && key !== 'usuarios') {
+            // Resolver conflicto 409 combinando datos remotos y locales antes de reintentar
+            const remoteRows = parseCSV(remote.text, SCHEMAS[key]);
+            state[key] = mergeRecordsByKey(remoteRows, state[key], pkByKey[key]);
+          }
+
+          const csvText = toCSV(state[key], SCHEMAS[key]);
+          const putRes = await fetch(apiUrl, {
+            method: 'PUT',
+            headers,
+            body: JSON.stringify({
+              message: `Actualización ${path} desde Intranet (${commitAuthor} - ${nowTimestamp()})`,
+              content: utf8ToBase64(csvText),
+              branch,
+              ...(remote.sha ? { sha: remote.sha } : {}),
+            }),
+          });
+
+          if (putRes.status === 409 && attempt === 0) {
+            continue;
+          }
+
+          if (!putRes.ok) {
+            const errData = await putRes.json().catch(() => ({}));
+            throw new Error(`Error al subir ${path}: ${errData.message || putRes.status}`);
+          }
+          syncedFiles.push(path);
+          break;
+        }
+      }
+
+      const pTxt = toCSV(state.pacientes, SCHEMAS.pacientes);
+      const prTxt = toCSV(state.pruebas, SCHEMAS.pruebas);
+      const rTxt = toCSV(state.resultados, SCHEMAS.resultados);
+      state.lastServerHash = simpleHash(`${pTxt}\n---\n${prTxt}\n---\n${rTxt}`);
+      state.sourceMode = `En línea: GitHub (${owner}/${repo})`;
+      persistLocalStorage();
+      return syncedFiles;
     };
 
-    const keys = ['pacientes', 'pruebas', 'resultados'];
-    const syncedFiles = [];
-
-    for (const key of keys) {
-      const path = `data/${FILE_NAMES[key]}`;
-      const apiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${path}`;
-
-      let sha = undefined;
-      const getRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}`, { headers });
-      if (getRes.ok) {
-        const meta = await getRes.json();
-        sha = meta.sha;
-      }
-
-      const content = utf8ToBase64(toCSV(state[key], SCHEMAS[key]));
-      const putRes = await fetch(apiUrl, {
-        method: 'PUT',
-        headers,
-        body: JSON.stringify({
-          message: `Actualización ${path} desde Intranet (${commitAuthor} - ${nowTimestamp()})`,
-          content,
-          branch,
-          ...(sha ? { sha } : {}),
-        }),
-      });
-
-      if (!putRes.ok) {
-        const errData = await putRes.json().catch(() => ({}));
-        throw new Error(`Error al subir ${path}: ${errData.message || putRes.status}`);
-      }
-      syncedFiles.push(path);
-    }
-
-    state.sourceMode = `Sincronizado con GitHub (${owner}/${repo})`;
-    return syncedFiles;
+    const next = ghSyncChain.then(run, run);
+    ghSyncChain = next.catch(() => {});
+    return next;
   }
 
   return {
@@ -766,6 +903,8 @@ recepcion,salud2026,Personal de Recepción,Operador,SI`,
     connectLocalFolder,
     getGitHubConfig,
     saveGitHubConfig,
+    isGitHubAutoSyncEnabled,
+    pullFromGitHub,
     pushToGitHub,
   };
 })();

@@ -197,6 +197,22 @@
     switchTab('pacientes');
   }
 
+  function notifySaveResult(baseMsg, saveRes) {
+    if (saveRes && saveRes.githubError) {
+      showToast(`${baseMsg} (Guardado local; error al sincronizar con GitHub: ${saveRes.githubError})`, 'error');
+      return;
+    }
+    if (saveRes && saveRes.githubSynced) {
+      showToast(`${baseMsg} Sincronizado en línea con GitHub.`, 'success');
+      return;
+    }
+    if (saveRes && saveRes.folderSynced) {
+      showToast(`${baseMsg} Guardado en carpeta local.`, 'success');
+      return;
+    }
+    showToast(baseMsg, 'success');
+  }
+
   async function handlePacienteSubmit(e) {
     e.preventDefault();
     const st = SaludStorage.getState();
@@ -236,60 +252,68 @@
 
     const now = SaludStorage.nowTimestamp();
     const actor = currentUser.usuario;
+    const saveBtn = $('btnGuardarPaciente');
+    saveBtn.disabled = true;
 
-    if (id) {
-      const idx = st.pacientes.findIndex((p) => p.id_paciente === id);
-      if (idx === -1) return;
-      st.pacientes[idx] = {
-        ...st.pacientes[idx],
-        apellidos_nombres,
-        edad: String(edadNum),
-        tipo_documento,
-        documento,
-        sexo,
-        telefono,
-        correo,
-        usuario_modificacion: actor,
-        fecha_modificacion: now,
-      };
+    try {
+      if (id) {
+        const idx = st.pacientes.findIndex((p) => p.id_paciente === id);
+        if (idx === -1) return;
+        st.pacientes[idx] = {
+          ...st.pacientes[idx],
+          apellidos_nombres,
+          edad: String(edadNum),
+          tipo_documento,
+          documento,
+          sexo,
+          telefono,
+          correo,
+          usuario_modificacion: actor,
+          fecha_modificacion: now,
+        };
 
-      // Mantener sincronizados nombre y documento en pruebas/resultados vinculados
-      st.pruebas.forEach((pr) => {
-        if (pr.id_paciente === id) {
-          pr.documento_paciente = documento;
-          pr.paciente_nombre = apellidos_nombres;
-        }
-      });
-      st.resultados.forEach((r) => {
-        if (r.id_paciente === id) {
-          r.documento_paciente = documento;
-        }
-      });
+        const changedKeys = ['pacientes'];
+        st.pruebas.forEach((pr) => {
+          if (pr.id_paciente === id) {
+            pr.documento_paciente = documento;
+            pr.paciente_nombre = apellidos_nombres;
+            if (!changedKeys.includes('pruebas')) changedKeys.push('pruebas');
+          }
+        });
+        st.resultados.forEach((r) => {
+          if (r.id_paciente === id) {
+            r.documento_paciente = documento;
+            if (!changedKeys.includes('resultados')) changedKeys.push('resultados');
+          }
+        });
 
-      await SaludStorage.saveAll();
-      showToast(`Paciente ${id} actualizado correctamente.`, 'success');
-    } else {
-      const newId = SaludStorage.generateId('PAC', st.pacientes, 'id_paciente');
-      st.pacientes.unshift({
-        id_paciente: newId,
-        apellidos_nombres,
-        edad: String(edadNum),
-        tipo_documento,
-        documento,
-        sexo,
-        telefono,
-        correo,
-        usuario_registro: actor,
-        fecha_registro: now,
-        usuario_modificacion: actor,
-        fecha_modificacion: now,
-      });
-      await SaludStorage.saveAll();
-      showToast(`Paciente ${newId} registrado correctamente.`, 'success');
+        const saveRes = await SaludStorage.saveAll({ keys: changedKeys, author: actor });
+        notifySaveResult(`Paciente ${id} actualizado.`, saveRes);
+      } else {
+        const newId = SaludStorage.generateId('PAC', st.pacientes, 'id_paciente');
+        st.pacientes.unshift({
+          id_paciente: newId,
+          apellidos_nombres,
+          edad: String(edadNum),
+          tipo_documento,
+          documento,
+          sexo,
+          telefono,
+          correo,
+          usuario_registro: actor,
+          fecha_registro: now,
+          usuario_modificacion: actor,
+          fecha_modificacion: now,
+        });
+        const saveRes = await SaludStorage.saveAll({ keys: ['pacientes'], author: actor });
+        notifySaveResult(`Paciente ${newId} registrado.`, saveRes);
+      }
+
+      resetPacienteForm();
+      renderAll();
+    } finally {
+      saveBtn.disabled = false;
     }
-
-    resetPacienteForm();
-    renderAll();
   }
 
   function renderPacientesTable() {
@@ -399,53 +423,60 @@
 
     const now = SaludStorage.nowTimestamp();
     const actor = currentUser.usuario;
+    const saveBtn = $('btnGuardarPrueba');
+    saveBtn.disabled = true;
 
-    if (id) {
-      const idx = st.pruebas.findIndex((p) => p.id_prueba === id);
-      if (idx === -1) return;
-      st.pruebas[idx] = {
-        ...st.pruebas[idx],
-        id_paciente,
-        documento_paciente: pac.documento,
-        paciente_nombre: pac.apellidos_nombres,
-        numero_lote,
-        muestra,
-        fecha_toma,
-        hora_toma,
-        usuario_modificacion: actor,
-        fecha_modificacion: now,
-      };
-      // Actualizar vínculo en resultado si existe
-      st.resultados.forEach((r) => {
-        if (r.id_prueba === id) {
-          r.id_paciente = id_paciente;
-          r.documento_paciente = pac.documento;
-        }
-      });
-      await SaludStorage.saveAll();
-      showToast(`Prueba ${id} actualizada correctamente.`, 'success');
-    } else {
-      const newId = SaludStorage.generateId('NS1', st.pruebas, 'id_prueba');
-      st.pruebas.unshift({
-        id_prueba: newId,
-        id_paciente,
-        documento_paciente: pac.documento,
-        paciente_nombre: pac.apellidos_nombres,
-        numero_lote,
-        muestra,
-        fecha_toma,
-        hora_toma,
-        usuario_registro: actor,
-        fecha_registro: now,
-        usuario_modificacion: actor,
-        fecha_modificacion: now,
-      });
-      await SaludStorage.saveAll();
-      showToast(`Prueba ${newId} registrada correctamente.`, 'success');
+    try {
+      if (id) {
+        const idx = st.pruebas.findIndex((p) => p.id_prueba === id);
+        if (idx === -1) return;
+        st.pruebas[idx] = {
+          ...st.pruebas[idx],
+          id_paciente,
+          documento_paciente: pac.documento,
+          paciente_nombre: pac.apellidos_nombres,
+          numero_lote,
+          muestra,
+          fecha_toma,
+          hora_toma,
+          usuario_modificacion: actor,
+          fecha_modificacion: now,
+        };
+        const changedKeys = ['pruebas'];
+        st.resultados.forEach((r) => {
+          if (r.id_prueba === id) {
+            r.id_paciente = id_paciente;
+            r.documento_paciente = pac.documento;
+            if (!changedKeys.includes('resultados')) changedKeys.push('resultados');
+          }
+        });
+        const saveRes = await SaludStorage.saveAll({ keys: changedKeys, author: actor });
+        notifySaveResult(`Prueba ${id} actualizada.`, saveRes);
+      } else {
+        const newId = SaludStorage.generateId('NS1', st.pruebas, 'id_prueba');
+        st.pruebas.unshift({
+          id_prueba: newId,
+          id_paciente,
+          documento_paciente: pac.documento,
+          paciente_nombre: pac.apellidos_nombres,
+          numero_lote,
+          muestra,
+          fecha_toma,
+          hora_toma,
+          usuario_registro: actor,
+          fecha_registro: now,
+          usuario_modificacion: actor,
+          fecha_modificacion: now,
+        });
+        const saveRes = await SaludStorage.saveAll({ keys: ['pruebas'], author: actor });
+        notifySaveResult(`Prueba ${newId} registrada.`, saveRes);
+      }
+
+      resetPruebaForm();
+      renderAll();
+    } finally {
+      saveBtn.disabled = false;
     }
-
-    resetPruebaForm();
-    renderAll();
   }
 
   function renderPruebasTable() {
@@ -604,46 +635,55 @@
     const now = SaludStorage.nowTimestamp();
     const actor = currentUser.usuario;
     const existingIdx = st.resultados.findIndex((r) => r.id_prueba === id_prueba);
+    const saveBtn = $('btnGuardarResultado');
+    const savePdfBtn = $('btnGuardarYVerPDF');
+    saveBtn.disabled = true;
+    savePdfBtn.disabled = true;
 
-    if (existingIdx !== -1) {
-      st.resultados[existingIdx] = {
-        ...st.resultados[existingIdx],
-        id_paciente: pr.id_paciente,
-        documento_paciente: pr.documento_paciente,
-        fecha_lectura,
-        hora_lectura,
-        resultado,
-        observaciones,
-        usuario_modificacion: actor,
-        fecha_modificacion: now,
-      };
-      await SaludStorage.saveAll();
-      showToast(`Resultado ${st.resultados[existingIdx].id_resultado} actualizado correctamente.`, 'success');
-    } else {
-      const newId = SaludStorage.generateId('RES', st.resultados, 'id_resultado');
-      st.resultados.unshift({
-        id_resultado: newId,
-        id_prueba,
-        id_paciente: pr.id_paciente,
-        documento_paciente: pr.documento_paciente,
-        fecha_lectura,
-        hora_lectura,
-        resultado,
-        observaciones,
-        usuario_registro: actor,
-        fecha_registro: now,
-        usuario_modificacion: actor,
-        fecha_modificacion: now,
-      });
-      await SaludStorage.saveAll();
-      showToast(`Resultado ${newId} registrado correctamente.`, 'success');
-    }
+    try {
+      if (existingIdx !== -1) {
+        st.resultados[existingIdx] = {
+          ...st.resultados[existingIdx],
+          id_paciente: pr.id_paciente,
+          documento_paciente: pr.documento_paciente,
+          fecha_lectura,
+          hora_lectura,
+          resultado,
+          observaciones,
+          usuario_modificacion: actor,
+          fecha_modificacion: now,
+        };
+        const saveRes = await SaludStorage.saveAll({ keys: ['resultados'], author: actor });
+        notifySaveResult(`Resultado ${st.resultados[existingIdx].id_resultado} actualizado.`, saveRes);
+      } else {
+        const newId = SaludStorage.generateId('RES', st.resultados, 'id_resultado');
+        st.resultados.unshift({
+          id_resultado: newId,
+          id_prueba,
+          id_paciente: pr.id_paciente,
+          documento_paciente: pr.documento_paciente,
+          fecha_lectura,
+          hora_lectura,
+          resultado,
+          observaciones,
+          usuario_registro: actor,
+          fecha_registro: now,
+          usuario_modificacion: actor,
+          fecha_modificacion: now,
+        });
+        const saveRes = await SaludStorage.saveAll({ keys: ['resultados'], author: actor });
+        notifySaveResult(`Resultado ${newId} registrado.`, saveRes);
+      }
 
-    renderAll();
-    if (openPdfAfter) {
-      openPdfModal(id_prueba);
+      renderAll();
+      if (openPdfAfter) {
+        openPdfModal(id_prueba);
+      }
+      resetResultadoForm();
+    } finally {
+      saveBtn.disabled = false;
+      savePdfBtn.disabled = false;
     }
-    resetResultadoForm();
   }
 
   function renderResultadosTable() {
@@ -880,6 +920,17 @@
     $('ghRepo').value = cfg.repo || '';
     $('ghBranch').value = cfg.branch || 'main';
     $('ghToken').value = cfg.token || '';
+    $('ghAutoSync').checked = cfg.autoSync !== false;
+  }
+
+  function readGitHubConfigUI() {
+    return {
+      owner: $('ghOwner').value.trim(),
+      repo: $('ghRepo').value.trim(),
+      branch: $('ghBranch').value.trim() || 'main',
+      token: $('ghToken').value.trim(),
+      autoSync: $('ghAutoSync').checked,
+    };
   }
 
   /* ========================================================================
@@ -1047,25 +1098,39 @@
       }
     });
 
-    // GitHub Sync opcional
+    // GitHub Sync en línea
     $('btnSaveGhConfig').addEventListener('click', () => {
-      SaludStorage.saveGitHubConfig({
-        owner: $('ghOwner').value.trim(),
-        repo: $('ghRepo').value.trim(),
-        branch: $('ghBranch').value.trim() || 'main',
-        token: $('ghToken').value.trim(),
-      });
-      showToast('Configuración de GitHub guardada solo en este navegador.', 'success');
+      const cfg = readGitHubConfigUI();
+      SaludStorage.saveGitHubConfig(cfg);
+      showToast(
+        cfg.autoSync && cfg.token
+          ? 'Configuración guardada. La sincronización automática con GitHub está ACTIVA.'
+          : 'Configuración de GitHub guardada en este navegador.',
+        'success'
+      );
+    });
+
+    $('btnPullGh').addEventListener('click', async () => {
+      const cfg = readGitHubConfigUI();
+      SaludStorage.saveGitHubConfig(cfg);
+      const btn = $('btnPullGh');
+      btn.disabled = true;
+      btn.textContent = 'Actualizando...';
+      try {
+        await SaludStorage.pullFromGitHub(cfg);
+        renderAll();
+        showToast('Últimos datos descargados en línea desde GitHub.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '⬇ Traer desde GitHub';
+      }
     });
 
     $('githubSyncForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const cfg = {
-        owner: $('ghOwner').value.trim(),
-        repo: $('ghRepo').value.trim(),
-        branch: $('ghBranch').value.trim() || 'main',
-        token: $('ghToken').value.trim(),
-      };
+      const cfg = readGitHubConfigUI();
       SaludStorage.saveGitHubConfig(cfg);
       const btn = $('btnPushGh');
       btn.disabled = true;
@@ -1078,7 +1143,7 @@
         showToast(err.message, 'error');
       } finally {
         btn.disabled = false;
-        btn.textContent = '☁ Subir data/*.csv a GitHub';
+        btn.textContent = '☁ Subir todo ahora';
       }
     });
   }

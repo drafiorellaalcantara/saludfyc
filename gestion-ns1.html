@@ -554,9 +554,9 @@
               </div>
 
               <div>
-                <h3 style="margin-top:0; color:var(--navy-900);">4. Sincronización Opcional con GitHub</h3>
+                <h3 style="margin-top:0; color:var(--navy-900);">4. Sincronización en Línea con GitHub</h3>
                 <p style="font-size:0.85rem; color:var(--slate-600);">
-                  Permite actualizar los archivos <code>data/*.csv</code> en el repositorio desde GitHub Pages. <strong>Advertencia de privacidad:</strong> Si el repositorio es público, no subas datos reales de pacientes; usa un repositorio privado o guarda localmente.
+                  Al activar la sincronización automática con tu Token, cada registro o edición de pacientes, pruebas NS1 o resultados se actualizará <strong>automáticamente en línea</strong> en <code>data/*.csv</code> sin necesidad de pulsar el botón manual.
                 </p>
                 <form id="githubSyncForm" class="form-grid" style="gap:0.65rem;">
                   <div class="form-field">
@@ -573,11 +573,16 @@
                   </div>
                   <div class="form-field">
                     <label for="ghToken">Personal Access Token (solo en este navegador)</label>
-                    <input id="ghToken" class="form-control" type="password" placeholder="ghp_...">
+                    <input id="ghToken" class="form-control" type="password" placeholder="github_pat_... o ghp_...">
+                  </div>
+                  <div class="span-2" style="display:flex; align-items:center; gap:0.5rem; margin-top:0.15rem;">
+                    <input id="ghAutoSync" type="checkbox" checked style="width:16px; height:16px; accent-color:var(--navy-900);">
+                    <label for="ghAutoSync" style="font-size:0.85rem; font-weight:600; color:var(--navy-900); cursor:pointer;">Sincronizar automáticamente en línea con GitHub al guardar o editar</label>
                   </div>
                   <div class="span-2" style="display:flex; gap:0.55rem; flex-wrap:wrap; margin-top:0.25rem;">
                     <button type="button" class="btn btn-outline btn-sm" id="btnSaveGhConfig">Guardar configuración</button>
-                    <button type="submit" class="btn btn-rose btn-sm" id="btnPushGh">☁ Subir data/*.csv a GitHub</button>
+                    <button type="button" class="btn btn-primary btn-sm" id="btnPullGh">⬇ Traer desde GitHub</button>
+                    <button type="submit" class="btn btn-rose btn-sm" id="btnPushGh">☁ Subir todo ahora</button>
                   </div>
                 </form>
               </div>
