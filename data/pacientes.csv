@@ -1,2 +1,3 @@
 ﻿id_paciente,apellidos_nombres,edad,tipo_documento,documento,sexo,telefono,correo,usuario_registro,fecha_registro,usuario_modificacion,fecha_modificacion
+PAC-2027-0001,Gallegos Velasquez Yaziel Antua,15,DNI,77011404,Femenino,991310342,normazea275@gmail.com,admin,2027-01-01 16:56:52,admin,2027-01-01 16:56:52
 PAC-2026-0001,"Palomino de la Cruz, Carmen Yessenia",34,DNI,75050319,Femenino,943473504,,cpalomino,2026-12-31 15:02:24,cpalomino,2026-12-31 15:02:24
