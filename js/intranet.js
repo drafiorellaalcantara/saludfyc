@@ -181,8 +181,8 @@
     $('pacDocumento').value = pac.documento || '';
     $('pacEdad').value = pac.edad || '';
     $('pacSexo').value = pac.sexo || '';
-    $('pacTelefono').value = pac.telefono || '';
-    $('pacCorreo').value = pac.correo || '';
+    if ($('pacTelefono')) $('pacTelefono').value = pac.telefono || '';
+    if ($('pacCorreo')) $('pacCorreo').value = pac.correo || '';
 
     $('pacienteFormModeBadge').textContent = `Editando ${pac.id_paciente}`;
     $('pacienteFormModeBadge').className = 'badge badge-pending';
@@ -223,32 +223,10 @@
     const documento = $('pacDocumento').value.trim();
     const edad = $('pacEdad').value.trim();
     const sexo = $('pacSexo').value;
-    const telefono = $('pacTelefono').value.trim();
-    const correo = $('pacCorreo').value.trim();
-
-    if (!apellidos_nombres || !documento || !edad || !sexo || !telefono) {
-      showToast('Completa todos los campos obligatorios del paciente.', 'error');
-      return;
-    }
-
-    const edadNum = Number(edad);
-    if (Number.isNaN(edadNum) || edadNum < 0 || edadNum > 120) {
-      showToast('Ingresa una edad válida (0 a 120 años).', 'error');
-      return;
-    }
-
-    if (correo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
-      showToast('El correo electrónico no tiene un formato válido.', 'error');
-      return;
-    }
-
-    const duplicate = st.pacientes.find(
-      (p) => p.documento.toLowerCase() === documento.toLowerCase() && p.id_paciente !== id
-    );
-    if (duplicate) {
-      showToast(`Ya existe un paciente registrado con el documento ${documento} (${duplicate.apellidos_nombres}).`, 'error');
-      return;
-    }
+    const telInput = $('pacTelefono');
+    const correoInput = $('pacCorreo');
+    const telefono = telInput ? telInput.value.trim() : '';
+    const correo = correoInput ? correoInput.value.trim() : '';
 
     const now = SaludStorage.nowTimestamp();
     const actor = currentUser.usuario;
@@ -262,12 +240,12 @@
         st.pacientes[idx] = {
           ...st.pacientes[idx],
           apellidos_nombres,
-          edad: String(edadNum),
+          edad,
           tipo_documento,
           documento,
           sexo,
-          telefono,
-          correo,
+          telefono: telInput ? telefono : (st.pacientes[idx].telefono || ''),
+          correo: correoInput ? correo : (st.pacientes[idx].correo || ''),
           usuario_modificacion: actor,
           fecha_modificacion: now,
         };
@@ -294,7 +272,7 @@
         st.pacientes.unshift({
           id_paciente: newId,
           apellidos_nombres,
-          edad: String(edadNum),
+          edad,
           tipo_documento,
           documento,
           sexo,
@@ -321,7 +299,7 @@
     const list = SaludStorage.getState().pacientes;
 
     if (list.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="7" class="empty-state">No hay pacientes registrados aún.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="6" class="empty-state">No hay pacientes registrados aún.</td></tr>';
       return;
     }
 
@@ -330,10 +308,10 @@
         (p) => `
         <tr>
           <td class="cell-strong">${esc(p.id_paciente)}</td>
-          <td><span class="cell-strong">${esc(p.apellidos_nombres)}</span></td>
-          <td><span class="badge badge-neutral">${esc(p.tipo_documento || 'DOC')}</span> ${esc(p.documento)}</td>
-          <td>${esc(p.edad)} años<span class="cell-sub">${esc(p.sexo)}</span></td>
-          <td>${esc(p.telefono)}<span class="cell-sub">${esc(p.correo || 'Sin correo')}</span></td>
+          <td><span class="cell-strong">${esc(p.apellidos_nombres || '—')}</span></td>
+          <td><span class="badge badge-neutral">${esc(p.tipo_documento || 'DOC')}</span> ${esc(p.documento || '—')}</td>
+          <td>${p.edad ? `${esc(p.edad)} años` : '—'}<span class="cell-sub">${esc(p.sexo || '—')}</span></td>
+          <!-- <td>${esc(p.telefono)}<span class="cell-sub">${esc(p.correo || 'Sin correo')}</span></td> -->
           <td>${formatAuditCell(p)}</td>
           <td>
             <div class="row-actions">
@@ -363,10 +341,13 @@
     select.innerHTML = options.join('');
   }
 
+  const DEFAULT_LOTE = 'NS1- 2608A';
+
   function resetPruebaForm(preselectPacienteId = '') {
     $('pruebaForm').reset();
     $('pruId').value = '';
     populatePacienteSelect(preselectPacienteId);
+    $('pruLote').value = DEFAULT_LOTE;
     $('pruFechaToma').value = SaludStorage.todayDate();
     $('pruHoraToma').value = SaludStorage.nowTime();
     $('pruebaFormModeBadge').textContent = 'Nueva prueba';

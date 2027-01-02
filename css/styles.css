@@ -1421,14 +1421,22 @@ dialog.pdf-dialog::backdrop {
 .constancia-sign-box {
   border: 1px dashed #94a3b8;
   border-radius: 6px;
-  min-height: 92px;
+  min-height: 98px;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
+  justify-content: center;
   align-items: center;
-  padding: 10px 12px 8px;
+  gap: 5px;
+  padding: 8px 10px 6px;
   text-align: center;
-  background: #fafcff;
+  background: #ffffff;
+}
+
+.constancia-sign-img {
+  max-height: 70px;
+  max-width: 100%;
+  width: auto;
+  object-fit: contain;
 }
 
 .constancia-sign-line {

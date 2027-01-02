@@ -5,6 +5,7 @@
 
 const ConstanciaPDF = (() => {
   const LOGO_PATH = './Logo%20Somos%20Salud%20FyC.jpeg';
+  const FIRMA_PATH = './firma_carmen.jpeg';
   const TITULO_DOC = 'CONSTANCIA DE RESULTADO – PRUEBA RÁPIDA DE DENGUE NS1';
   const NOTA_IMPORTANTE =
     'Un resultado negativo de NS1 no descarta dengue. Debe interpretarse junto con la evaluación clínica, los días de enfermedad y los exámenes que correspondan. Esta constancia no reemplaza la evaluación ni el diagnóstico médico.';
@@ -162,6 +163,7 @@ const ConstanciaPDF = (() => {
                 <p><strong>N° de Colegiatura:</strong> ${esc(PROFESIONAL.colegiatura)}</p>
               </div>
               <div class="constancia-sign-box">
+                <img class="constancia-sign-img" src="${FIRMA_PATH}" alt="Firma y sello de ${esc(PROFESIONAL.nombre)}">
                 <div class="constancia-sign-line">Firma y Sello</div>
               </div>
             </div>
@@ -176,7 +178,7 @@ const ConstanciaPDF = (() => {
     `;
   }
 
-  function loadLogoDataURL() {
+  function loadImageDataURL(src) {
     return new Promise((resolve) => {
       const img = new Image();
       img.crossOrigin = 'anonymous';
@@ -198,7 +200,7 @@ const ConstanciaPDF = (() => {
         }
       };
       img.onerror = () => resolve(null);
-      img.src = LOGO_PATH;
+      img.src = src;
     });
   }
 
@@ -225,8 +227,11 @@ const ConstanciaPDF = (() => {
     const borderCol = [203, 213, 225];
     const headBg = [237, 243, 250];
 
-    // i. Logo + Encabezado
-    const logoInfo = await loadLogoDataURL();
+    // i. Logo + Encabezado (cargar logo y firma en paralelo)
+    const [logoInfo, firmaInfo] = await Promise.all([
+      loadImageDataURL(LOGO_PATH),
+      loadImageDataURL(FIRMA_PATH),
+    ]);
     if (logoInfo && logoInfo.dataUrl) {
       const logoH = 26;
       const logoW = Math.min(48, logoH * logoInfo.ratio);
@@ -402,45 +407,62 @@ const ConstanciaPDF = (() => {
 
     // vii. Profesional Responsable
     drawSectionHeader('4. PROFESIONAL RESPONSABLE');
-    const profH = 30;
+    const profH = 34;
     doc.setDrawColor(...borderCol);
     doc.rect(marginX, y, contentW, profH);
 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.8);
     doc.setTextColor(...navy);
-    doc.text('Nombres y Apellidos:', marginX + 4, y + 8);
+    doc.text('Nombres y Apellidos:', marginX + 4, y + 9.5);
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(...dark);
-    doc.text(PROFESIONAL.nombre, marginX + 40, y + 8);
+    doc.text(PROFESIONAL.nombre, marginX + 40, y + 9.5);
 
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(...navy);
-    doc.text('Profesión:', marginX + 4, y + 15);
+    doc.text('Profesión:', marginX + 4, y + 17);
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(...dark);
-    doc.text(PROFESIONAL.profesion, marginX + 40, y + 15);
+    doc.text(PROFESIONAL.profesion, marginX + 40, y + 17);
 
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(...navy);
-    doc.text('N° de Colegiatura:', marginX + 4, y + 22);
+    doc.text('N° de Colegiatura:', marginX + 4, y + 24.5);
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(...dark);
-    doc.text(PROFESIONAL.colegiatura, marginX + 40, y + 22);
+    doc.text(PROFESIONAL.colegiatura, marginX + 40, y + 24.5);
 
-    // Espacio para firma y sello
-    const signX = marginX + contentW - 64;
+    // Espacio para firma y sello con imagen firma_carmen.jpeg
+    const signW = 66;
+    const signH = 27;
+    const signX = marginX + contentW - signW - 4;
     const signY = y + 3.5;
     doc.setDrawColor(148, 163, 184);
     doc.setLineDashPattern([1.5, 1.5], 0);
-    doc.roundedRect(signX, signY, 60, 23, 1.5, 1.5);
+    doc.roundedRect(signX, signY, signW, signH, 1.5, 1.5);
     doc.setLineDashPattern([], 0);
+
+    if (firmaInfo && firmaInfo.dataUrl) {
+      const maxImgW = signW - 6;
+      const maxImgH = 18;
+      let imgW = maxImgW;
+      let imgH = imgW / firmaInfo.ratio;
+      if (imgH > maxImgH) {
+        imgH = maxImgH;
+        imgW = imgH * firmaInfo.ratio;
+      }
+      const imgX = signX + (signW - imgW) / 2;
+      const imgY = signY + 1.5 + (maxImgH - imgH) / 2;
+      doc.addImage(firmaInfo.dataUrl, 'JPEG', imgX, imgY, imgW, imgH);
+    }
+
     doc.setDrawColor(51, 65, 85);
-    doc.line(signX + 7, signY + 17, signX + 53, signY + 17);
+    doc.line(signX + 7, signY + 21, signX + signW - 7, signY + 21);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.8);
     doc.setTextColor(...slate);
-    doc.text('Firma y Sello', signX + 30, signY + 21, { align: 'center' });
+    doc.text('Firma y Sello', signX + signW / 2, signY + 25, { align: 'center' });
 
     // viii. Pie de página institucional
     const footerY = 282;

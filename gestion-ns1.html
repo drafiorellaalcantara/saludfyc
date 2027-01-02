@@ -163,46 +163,48 @@
               <input type="hidden" id="pacId">
               <div class="form-grid">
                 <div class="form-field span-2">
-                  <label for="pacNombre">Apellidos y Nombres <span class="req">*</span></label>
-                  <input id="pacNombre" class="form-control" type="text" placeholder="Ej. PÉREZ GÓMEZ, JUAN CARLOS" required>
+                  <label for="pacNombre">Apellidos y Nombres</label>
+                  <input id="pacNombre" class="form-control" type="text" placeholder="Ej. PÉREZ GÓMEZ, JUAN CARLOS">
                 </div>
 
                 <div class="form-field">
-                  <label for="pacTipoDoc">Tipo de Documento <span class="req">*</span></label>
-                  <select id="pacTipoDoc" class="form-control" required>
+                  <label for="pacTipoDoc">Tipo de Documento</label>
+                  <select id="pacTipoDoc" class="form-control">
                     <option value="DNI">DNI</option>
                     <option value="CE">Carné de Extranjería</option>
                   </select>
                 </div>
 
                 <div class="form-field">
-                  <label for="pacDocumento">DNI o Carné de Extranjería <span class="req">*</span></label>
-                  <input id="pacDocumento" class="form-control" type="text" placeholder="Ej. 45821934 o 002348912" required>
+                  <label for="pacDocumento">DNI o Carné de Extranjería</label>
+                  <input id="pacDocumento" class="form-control" type="text" placeholder="Ej. 45821934 o 002348912">
                 </div>
 
                 <div class="form-field">
-                  <label for="pacEdad">Edad (años) <span class="req">*</span></label>
-                  <input id="pacEdad" class="form-control" type="number" min="0" max="120" placeholder="Ej. 34" required>
+                  <label for="pacEdad">Edad (años)</label>
+                  <input id="pacEdad" class="form-control" type="number" placeholder="Ej. 34">
                 </div>
 
                 <div class="form-field">
-                  <label for="pacSexo">Sexo <span class="req">*</span></label>
-                  <select id="pacSexo" class="form-control" required>
+                  <label for="pacSexo">Sexo</label>
+                  <select id="pacSexo" class="form-control">
                     <option value="">Seleccionar...</option>
                     <option value="Masculino">Masculino</option>
                     <option value="Femenino">Femenino</option>
                   </select>
                 </div>
 
+                <!-- Campos comentados temporalmente (se mantienen en pacientes.csv)
                 <div class="form-field">
-                  <label for="pacTelefono">Teléfono <span class="req">*</span></label>
-                  <input id="pacTelefono" class="form-control" type="tel" placeholder="Ej. 987654321" required>
+                  <label for="pacTelefono">Teléfono</label>
+                  <input id="pacTelefono" class="form-control" type="tel" placeholder="Ej. 987654321">
                 </div>
 
                 <div class="form-field">
                   <label for="pacCorreo">Correo electrónico</label>
                   <input id="pacCorreo" class="form-control" type="email" placeholder="Ej. paciente@correo.com">
                 </div>
+                -->
               </div>
 
               <div id="pacAuditBanner" class="audit-banner" hidden></div>
@@ -230,7 +232,7 @@
                     <th>Apellidos y Nombres</th>
                     <th>DNI / CE</th>
                     <th>Edad / Sexo</th>
-                    <th>Teléfono / Correo</th>
+                    <!-- <th>Teléfono / Correo</th> -->
                     <th>Registro / Modificación</th>
                     <th>Acciones</th>
                   </tr>
@@ -264,7 +266,7 @@
 
                 <div class="form-field">
                   <label for="pruLote">Número de lote <span class="req">*</span></label>
-                  <input id="pruLote" class="form-control" type="text" placeholder="Ej. LOT-NS1-2608A" required>
+                  <input id="pruLote" class="form-control" type="text" value="NS1- 2608A" placeholder="Ej. NS1- 2608A" required>
                 </div>
 
                 <div class="form-field">
