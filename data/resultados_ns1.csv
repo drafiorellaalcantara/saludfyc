@@ -1,3 +1,4 @@
 ﻿id_resultado,id_prueba,id_paciente,documento_paciente,fecha_lectura,hora_lectura,resultado,observaciones,usuario_registro,fecha_registro,usuario_modificacion,fecha_modificacion
+RES-2027-0003,NS1-2027-0003,PAC-2027-0003,08962989,2027-01-02,10:17,Positivo,,admin,2027-01-02 10:18:16,admin,2027-01-02 10:18:16
 RES-2027-0002,NS1-2027-0002,PAC-2027-0002,61147770,2027-01-02,10:14,Positivo,,admin,2027-01-02 10:15:30,admin,2027-01-02 10:15:30
 RES-2027-0001,NS1-2027-0001,PAC-2027-0001,77011404,2027-01-01,16:58,Positivo,NS1 Positivo,admin,2027-01-01 16:58:58,admin,2027-01-01 16:58:58
