@@ -1,4 +1,4 @@
 ﻿id_prueba,id_paciente,documento_paciente,paciente_nombre,numero_lote,muestra,fecha_toma,hora_toma,usuario_registro,fecha_registro,usuario_modificacion,fecha_modificacion
 NS1-2027-0003,PAC-2027-0003,08962989,"Larriega Barreto, Florencia Silvia",NS1- 2608A,Sangre,2027-01-02,10:17,admin,2027-01-02 10:17:55,admin,2027-01-02 10:17:55
-NS1-2027-0002,PAC-2027-0002,61147770,Cabezas Burgos Fabrizzio Nicolas Yoshua,NS1- 2608A,Sangre,2027-01-02,10:14,admin,2027-01-02 10:14:39,admin,2027-01-02 10:14:39
+NS1-2027-0002,PAC-2027-0002,61147770,"Cabezas Burgos, Fabrizzio Nicolas Yoshua",NS1- 2608A,Sangre,2027-01-02,10:14,admin,2027-01-02 10:14:39,admin,2027-01-02 10:14:39
 NS1-2027-0001,PAC-2027-0001,77011404,Gallegos Velasquez Yaziel Antua,NS1- 2608A,Suero,2026-12-31,16:57,admin,2027-01-01 16:58:36,admin,2027-01-01 16:58:36
